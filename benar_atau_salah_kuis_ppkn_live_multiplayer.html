@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Benar atau Salah — Kuis PPKn Live Multiplayer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; min-height: 100%;
+      font-family: 'Inter', system-ui, sans-serif;
+      background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 42%, #86efac 42.1%, #22c55e 100%);
+      overflow-x: hidden;
+      user-select: none;
+    }
+    .font-display { font-family: 'Fredoka', 'Inter', system-ui, sans-serif; }
+
+    /* Merah Putih Vertical Side Curtains */
+    .ribbon-frame {
+      position: relative;
+      min-height: 100vh;
+      min-height: 100dvh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 38%, #4ade80 38.2%, #16a34a 100%);
+      padding-bottom: env(safe-area-inset-bottom, 8px);
+    }
+    .side-curtain {
+      position: fixed;
+      top: 0; bottom: 0;
+      width: clamp(6px, 2vw, 24px);
+      z-index: 5;
+      pointer-events: none;
+      box-shadow: 0 0 18px rgba(15, 23, 42, 0.22);
+    }
+    .side-curtain.left {
+      left: 0;
+      background: linear-gradient(90deg, #dc2626 0%, #dc2626 42%, #ffffff 42%, #ffffff 88%, #e2e8f0 100%);
+    }
+    .side-curtain.right {
+      right: 0;
+      background: linear-gradient(90deg, #e2e8f0 0%, #ffffff 12%, #ffffff 58%, #dc2626 58%, #dc2626 100%);
+    }
+
+    /* Arena winding cream road */
+    .arena-road {
+      background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+      border: 4px solid #86efac;
+      box-shadow: inset 0 6px 20px rgba(180, 83, 9, 0.14), 0 14px 32px rgba(15, 23, 42, 0.18);
+      position: relative;
+    }
+    .arena-divider {
+      position: absolute;
+      top: 12px; bottom: 12px; left: 50%;
+      transform: translateX(-50%);
+      border-left: 4px dashed rgba(255, 255, 255, 0.92);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Glossy Arcade Buttons */
+    .arcade-btn {
+      position: relative;
+      border-radius: 26px;
+      border: 4px solid #ffffff;
+      color: #ffffff;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .arcade-btn:active { transform: translateY(4px) scale(0.97); }
+    .arcade-btn:disabled { opacity: 0.52; cursor: not-allowed; }
+    .arcade-btn-green {
+      background: radial-gradient(circle at 35% 25%, #4ade80 0%, #16a34a 70%, #15803d 100%);
+      box-shadow: 0 7px 0 #14532d, 0 12px 22px rgba(21, 128, 61, 0.35);
+    }
+    .arcade-btn-red {
+      background: radial-gradient(circle at 35% 25%, #f87171 0%, #dc2626 70%, #b91c1c 100%);
+      box-shadow: 0 7px 0 #7f1d1d, 0 12px 22px rgba(185, 28, 28, 0.35);
+    }
+    .arcade-btn.selected-pick {
+      transform: scale(1.04);
+      filter: brightness(1.08);
+      outline: 4px solid #facc15;
+    }
+
+    /* Chibi student characters with name tag above head */
+    .student-unit {
+      position: absolute;
+      width: 56px;
+      height: 76px;
+      transform: translate(-50%, -50%);
+      transition: left 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.35s ease, transform 0.35s ease;
+      z-index: 4;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .student-unit.is-player { z-index: 9; }
+    .student-name {
+      font-size: 9.5px;
+      line-height: 1.1;
+      font-weight: 800;
+      padding: 1.5px 5px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.94);
+      color: #0f172a;
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+      white-space: nowrap;
+      max-width: 78px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 1px;
+    }
+    .student-unit.is-player .student-name {
+      background: #facc15;
+      color: #422006;
+      border-color: #b45309;
+    }
+    .student-unit.hop { animation: hopBounce 0.45s ease; }
+    @keyframes hopBounce {
+      0%, 100% { margin-top: 0; }
+      50% { margin-top: -14px; }
+    }
+    .student-unit.cheer { animation: cheerJump 0.52s ease-in-out infinite; }
+    @keyframes cheerJump {
+      0%, 100% { margin-top: 0; }
+      50% { margin-top: -12px; }
+    }
+    .student-unit.eliminated {
+      opacity: 0 !important;
+      transform: translate(-50%, -50%) scale(0.25) rotate(140deg) !important;
+    }
+
+    /* Statement card */
+    .statement-card {
+      background: #fffbeb;
+      border: 4px solid #78350f;
+      box-shadow: 0 7px 0 #78350f, 0 12px 24px rgba(15, 23, 42, 0.2);
+    }
+
+    /* PID Mode Scaling */
+    body.pid-mode .statement-text { font-size: 1.55rem !important; line-height: 1.4 !important; }
+    body.pid-mode .arcade-btn .btn-label { font-size: 1.65rem !important; }
+    body.pid-mode .student-unit { width: 66px; height: 88px; }
+    body.pid-mode .student-name { font-size: 11px; max-width: 92px; }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-pop { animation: popIn 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+    .scroll-thin::-webkit-scrollbar { width: 5px; height: 5px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+
+    .zone-overlay {
+      position: absolute;
+      top: 0; bottom: 0; width: 50%;
+      pointer-events: none;
+      transition: background 0.25s ease;
+      z-index: 1;
+    }
+    .zone-left { left: 0; border-radius: 26px 0 0 26px; }
+    .zone-right { right: 0; border-radius: 0 26px 26px 0; }
+    .zone-win { background: rgba(34, 197, 94, 0.30); }
+    .zone-lose { background: rgba(239, 68, 68, 0.25); }
+
+    @media (max-width: 640px) {
+      .ribbon-frame { height: 100dvh; overflow-y: auto; }
+      .student-unit { width: 44px; height: 60px; }
+      .student-unit .avatar-svg svg { width: 34px !important; height: 40px !important; }
+      .student-name { font-size: 8.5px; padding: 1px 4px; max-width: 60px; }
+      .statement-card { border-width: 3px; box-shadow: 0 4px 0 #78350f, 0 8px 16px rgba(15, 23, 42, 0.16); }
+      .arcade-btn { border-radius: 20px; border-width: 3px; }
+      .arcade-btn-green { box-shadow: 0 5px 0 #14532d, 0 8px 14px rgba(21, 128, 61, 0.30); }
+      .arcade-btn-red { box-shadow: 0 5px 0 #7f1d1d, 0 8px 14px rgba(185, 28, 28, 0.30); }
+    }
+  </style>
+</head>
+<body>
+  <div class="side-curtain left"></div>
+  <div class="side-curtain right"></div>
+
+  <div class="ribbon-frame px-2.5 sm:px-8 pb-2.5 sm:pb-6 pt-1.5 sm:pt-2">
+    <!-- TOP CONTROLS BAR (Clean & Tidy) -->
+    <div class="w-full max-w-3xl flex items-center justify-between gap-1.5 z-20 mb-1.5 sm:mb-2.5 px-0.5">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span id="roomPill" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-600 text-white text-[11px] font-extrabold shadow-sm shrink-0">
+          🔑 <span id="roomCodeBadge">----</span>
+        </span>
+        <span id="pkgBadge" class="inline-flex items-center px-2.5 py-1 rounded-full bg-white/95 text-red-700 text-[11px] font-extrabold shadow-sm border border-red-200 truncate max-w-[130px] sm:max-w-[210px]">
+          Paket 1
+        </span>
+        <span id="aliveBadge" class="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold shadow-sm border border-amber-300 shrink-0">
+          👥 0
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btnRoster" type="button" class="hidden px-2 py-1 rounded-xl bg-white/95 hover:bg-white text-indigo-700 text-[11px] font-extrabold shadow-sm border border-indigo-200 transition" title="Daftar Pemain / QR">
+          👥 <span class="hidden sm:inline">QR</span>
+        </button>
+        <button id="btnPidMode" type="button" title="Mode PID (Layar Besar)" class="px-2 py-1 rounded-xl bg-white/95 hover:bg-white text-sky-700 text-[11px] font-extrabold shadow-sm border border-sky-200 transition">
+          🖥️ <span class="hidden sm:inline">PID</span>
+        </button>
+        <button id="btnBank" type="button" class="px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-[11px] font-extrabold shadow-sm border border-amber-600 transition">
+          📦 <span class="hidden sm:inline">Soal</span>
+        </button>
+        <button id="btnMute" type="button" title="Suara" class="w-7 h-7 rounded-xl bg-white/95 hover:bg-white text-xs shadow-sm flex items-center justify-center border border-slate-200">
+          🔊
+        </button>
+        <button id="btnMenu" type="button" class="px-2.5 py-1 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-extrabold shadow-sm transition">
+          Menu
+        </button>
+      </div>
+    </div>
+
+    <!-- CLEAN TITLE HEADER -->
+    <header class="w-full max-w-2xl flex flex-col items-center z-10 mb-1.5 sm:mb-2.5">
+      <div class="relative flex flex-col items-center">
+        <div class="font-display text-xl sm:text-4xl font-bold text-white tracking-wide px-5 sm:px-10 py-1 sm:py-1.5 rounded-full bg-gradient-to-b from-red-500 to-red-700 border-[3px] sm:border-4 border-amber-300 shadow-[0_4px_0_#7f1d1d,0_8px_16px_rgba(0,0,0,0.22)] leading-tight text-center">
+          Benar atau Salah
+        </div>
+        <div class="-mt-2 px-5 py-0.5 rounded-full bg-gradient-to-b from-amber-50 to-amber-200 border-2 border-amber-700 text-amber-950 font-display font-bold text-xs sm:text-sm shadow-sm">
+          Pembelajaran PPKn
+        </div>
+      </div>
+    </header>
+
+    <!-- STATEMENT CARD WITH MEGAPHONE -->
+    <section class="w-full max-w-3xl z-10 mb-1.5 sm:mb-2.5 px-0.5">
+      <div class="statement-card rounded-2xl sm:rounded-3xl px-3 sm:px-6 py-2 sm:py-3 relative flex items-center gap-2 sm:gap-3">
+        <svg viewBox="0 0 64 64" class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 -ml-1">
+          <path d="M12 28 L44 14 L44 50 L12 36 Z" fill="#f59e0b" stroke="#78350f" stroke-width="3" stroke-linejoin="round"/>
+          <ellipse cx="44" cy="32" rx="7" ry="18" fill="#dc2626" stroke="#78350f" stroke-width="3"/>
+          <rect x="6" y="26" width="8" height="12" rx="3" fill="#dc2626" stroke="#78350f" stroke-width="3"/>
+          <path d="M18 37 L22 52 L14 54 L10 38 Z" fill="#78350f"/>
+          <line x1="54" y1="20" x2="60" y2="16" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/>
+          <line x1="55" y1="32" x2="62" y2="32" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+          <line x1="54" y1="44" x2="60" y2="48" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span id="roundLabel" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
+              Menunggu Mulai
+            </span>
+            <div class="flex items-center gap-1.5">
+              <span id="timerText" class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 font-display font-bold text-xs min-w-[44px] text-center">
+                10s
+              </span>
+              <button id="btnPause" type="button" class="hidden px-2 py-0.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 text-[10px] font-extrabold transition">
+                ⏸ Jeda
+              </button>
+            </div>
+          </div>
+          <p id="statementText" class="statement-text text-sm sm:text-lg font-extrabold text-slate-900 leading-snug">
+            Pilih mode bermain di Menu untuk mulai!
+          </p>
+        </div>
+      </div>
+
+      <!-- Countdown progress bar -->
+      <div class="mt-1.5 mx-2 h-2.5 rounded-full bg-white/75 border border-amber-700/30 overflow-hidden shadow-inner">
+        <div id="timerBar" class="h-full w-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 transition-all duration-150"></div>
+      </div>
+
+      <!-- Explain Banner -->
+      <div id="explainBanner" class="hidden mt-2 mx-1 px-4 py-2 rounded-2xl border-2 text-xs sm:text-sm font-bold shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div id="explainContent" class="flex-1"></div>
+        <button id="btnNextHost" type="button" class="hidden shrink-0 px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-display font-bold text-xs shadow">
+          Soal Berikutnya →
+        </button>
+      </div>
+    </section>
+
+    <!-- MAIN ARENA (Cream Split Road — Same live view for Host & Students!) -->
+    <section class="w-full max-w-3xl flex-1 flex flex-col z-10 px-1">
+      <div id="arena" class="arena-road rounded-2xl sm:rounded-3xl w-full min-h-[205px] sm:min-h-[330px] flex-1 overflow-hidden">
+        <div id="zoneLeft" class="zone-overlay zone-left"></div>
+        <div id="zoneRight" class="zone-overlay zone-right"></div>
+        <div class="arena-divider"></div>
+
+        <!-- Subtle Column Labels -->
+        <div class="absolute top-2.5 left-0 w-1/2 flex justify-center z-[3] pointer-events-none">
+          <span class="px-3 py-0.5 rounded-full bg-emerald-600/90 text-white font-display font-bold text-[11px] sm:text-xs shadow">
+            ✔ BENAR (<span id="countLeft">0</span>)
+          </span>
+        </div>
+        <div class="absolute top-2.5 right-0 w-1/2 flex justify-center z-[3] pointer-events-none">
+          <span class="px-3 py-0.5 rounded-full bg-red-600/90 text-white font-display font-bold text-[11px] sm:text-xs shadow">
+            ✘ SALAH (<span id="countRight">0</span>)
+          </span>
+        </div>
+
+        <!-- Player Eliminated Overlay (for students on HP) -->
+        <div id="elimOverlay" class="hidden absolute inset-0 z-20 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div class="bg-white/95 rounded-3xl px-5 py-4 border-4 border-red-400 shadow-2xl text-center max-w-xs">
+            <div class="text-3xl mb-1">😵</div>
+            <div class="font-display text-lg font-bold text-red-700">Kamu Tereliminasi!</div>
+            <div class="text-xs text-slate-600 font-semibold mt-0.5">Tetap pantau arena live sampai pemenangnya ketemu!</div>
+          </div>
+        </div>
+
+        <!-- Dynamic Chibi Students Container -->
+        <div id="studentsLayer" class="absolute inset-0 z-[4]"></div>
+      </div>
+
+      <!-- ACTION CONTROLS BELOW ARENA -->
+      <!-- 1. Student / Solo Buttons -->
+      <div id="soloControls" class="grid grid-cols-2 gap-2.5 sm:gap-5 mt-2 sm:mt-3 max-w-2xl w-full mx-auto shrink-0">
+        <button id="btnBenar" type="button" class="arcade-btn arcade-btn-green py-2.5 sm:py-3.5 px-3 sm:px-4">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl sm:text-3xl leading-none">✔</span>
+            <span class="btn-label text-xl sm:text-2xl tracking-wide">BENAR</span>
+          </div>
+          <span id="pickBadgeB" class="text-[10px] font-bold opacity-90 mt-0.5">Pilih Kiri</span>
+        </button>
+
+        <button id="btnSalah" type="button" class="arcade-btn arcade-btn-red py-2.5 sm:py-3.5 px-3 sm:px-4">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl sm:text-3xl leading-none">✘</span>
+            <span class="btn-label text-xl sm:text-2xl tracking-wide">SALAH</span>
+          </div>
+          <span id="pickBadgeS" class="text-[10px] font-bold opacity-90 mt-0.5">Pilih Kanan</span>
+        </button>
+      </div>
+
+      <!-- 2. Host Control Bar (PID) -->
+      <div id="hostControls" class="hidden mt-3 max-w-2xl w-full mx-auto flex flex-wrap items-center justify-center gap-2">
+        <button id="btnHostStart" type="button" class="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm sm:text-base shadow-[0_4px_0_#14532d] transition">
+          ▶ Mulai Game
+        </button>
+        <button id="btnHostReveal" type="button" class="hidden px-5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-display font-bold text-sm sm:text-base shadow-[0_4px_0_#92400e] transition">
+          🔔 Kunci & Cek Jawaban
+        </button>
+        <button id="btnHostNext" type="button" class="hidden px-5 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-sm sm:text-base shadow-[0_4px_0_#075985] transition">
+          Soal Berikutnya →
+        </button>
+        <button id="btnHostRestart" type="button" class="px-4 py-2.5 rounded-2xl bg-white/95 hover:bg-white text-slate-700 border-2 border-slate-300 font-display font-bold text-xs sm:text-sm shadow-sm transition">
+          ↺ Reset Ronde
+        </button>
+      </div>
+
+      <p id="statusFooter" class="hidden sm:block text-center text-[11px] font-bold text-white/95 drop-shadow mt-2">
+        Mode Simulasi siap dimainkan langsung atau hubungkan Firebase untuk main bareng dari HP siswa.
+      </p>
+    </section>
+  </div>
+
+  <!-- MODAL: START MENU -->
+  <div id="menuModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="modal-pop w-full max-w-md bg-white rounded-3xl p-5 shadow-2xl border-4 border-amber-300 max-h-[92vh] overflow-y-auto scroll-thin">
+      <div class="text-center mb-3">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 text-[11px] font-extrabold mb-1.5">
+          🇮🇩 Game Edukasi PPKn • Live Arena
+        </div>
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-slate-900">Benar atau Salah</h1>
+        <p id="fbStatusText" class="text-[11px] font-bold mt-1 text-slate-500">
+          Status Firebase: Belum terhubung
+        </p>
+      </div>
+
+      <!-- Choose Paket Soal -->
+      <div class="mb-3">
+        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+          Pilih Paket Soal (Untuk Host / Solo)
+        </label>
+        <select id="menuPkgSelect" class="w-full px-3 py-2 rounded-xl border-2 border-amber-300 bg-amber-50 text-sm font-bold text-slate-800 outline-none focus:border-red-500"></select>
+      </div>
+
+      <!-- 3 Main Entry Cards -->
+      <div class="space-y-2 mb-3">
+        <button id="btnOpenHost" type="button" class="w-full flex items-center gap-3 p-3 rounded-2xl border-2 border-indigo-500 bg-indigo-50 hover:bg-indigo-100 text-left transition">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-xl shrink-0 shadow">👑</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-display font-bold text-indigo-900 text-sm sm:text-base">Buat Room — Host (PID)</div>
+            <div class="text-[11px] text-indigo-700 font-semibold">Munculkan Kode Room & QR untuk siswa</div>
+          </div>
+        </button>
+
+        <button id="btnOpenJoin" type="button" class="w-full flex items-center gap-3 p-3 rounded-2xl border-2 border-emerald-500 bg-emerald-50 hover:bg-emerald-100 text-left transition">
+          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xl shrink-0 shadow">📱</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-display font-bold text-emerald-900 text-sm sm:text-base">Gabung Room — HP Siswa</div>
+            <div class="text-[11px] text-emerald-700 font-semibold">Masukkan kode room, nama & pilih avatar</div>
+          </div>
+        </button>
+
+        <button id="btnStartSolo" type="button" class="w-full flex items-center gap-3 p-3 rounded-2xl border-2 border-amber-400 bg-amber-50 hover:bg-amber-100 text-left transition">
+          <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center text-xl shrink-0 shadow">🎮</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-display font-bold text-amber-900 text-sm sm:text-base">Main Simulasi (Tanpa Firebase)</div>
+            <div class="text-[11px] text-amber-800 font-semibold">Uji coba langsung melawan 11 siswa bot</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Solo Player Name (compact) -->
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <button id="btnOpenFirebase" type="button" class="py-2 rounded-xl bg-orange-100 hover:bg-orange-200 border border-orange-300 text-orange-900 text-xs font-extrabold transition">
+          🔥 Setup Firebase
+        </button>
+        <button id="btnMenuBank" type="button" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-extrabold transition">
+          📦 Kelola Paket Soal
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between text-[11px] text-slate-500 font-semibold px-1">
+        <label class="flex items-center gap-1.5">
+          <span>Waktu:</span>
+          <select id="menuTimerSelect" class="px-1.5 py-0.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-800">
+            <option value="8">8 detik</option>
+            <option value="10" selected>10 detik</option>
+            <option value="12">12 detik</option>
+            <option value="15">15 detik</option>
+            <option value="20">20 detik</option>
+          </select>
+        </label>
+        <span>v2.0 Live</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: JOIN ROOM (Student HP) -->
+  <div id="joinModal" class="hidden fixed inset-0 z-[55] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="modal-pop w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl border-4 border-emerald-400">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display text-xl font-bold text-emerald-800">Gabung Room Kuis</h2>
+        <button id="btnCloseJoin" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-extrabold text-slate-600 mb-1">Kode Room (4 angka)</label>
+          <input id="joinCodeInput" type="text" maxlength="6" inputmode="numeric" placeholder="Misal: 4829"
+            class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-300 focus:border-emerald-500 text-center font-display font-bold text-xl tracking-widest outline-none uppercase" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-extrabold text-slate-600 mb-1">Nama Kamu (muncul di atas kepala)</label>
+          <input id="joinNameInput" type="text" maxlength="14" placeholder="Misal: Budi / Putu / Sari"
+            class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-300 focus:border-emerald-500 text-sm font-bold outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-extrabold text-slate-600 mb-1.5">Pilih Avatar</label>
+          <div id="avatarPicker" class="grid grid-cols-4 gap-1.5">
+            <button type="button" data-avatar="boy1" class="avatar-opt p-1.5 rounded-2xl border-2 border-emerald-500 bg-emerald-50 flex flex-col items-center">
+              <div id="avPreviewBoy1" class="w-10 h-11 flex items-center justify-center"></div>
+              <span class="text-[9.5px] font-extrabold text-slate-700 mt-0.5">Cowok 1</span>
+            </button>
+            <button type="button" data-avatar="boy2" class="avatar-opt p-1.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col items-center">
+              <div id="avPreviewBoy2" class="w-10 h-11 flex items-center justify-center"></div>
+              <span class="text-[9.5px] font-extrabold text-slate-700 mt-0.5">Cowok 2</span>
+            </button>
+            <button type="button" data-avatar="girl1" class="avatar-opt p-1.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col items-center">
+              <div id="avPreviewGirl1" class="w-10 h-11 flex items-center justify-center"></div>
+              <span class="text-[9.5px] font-extrabold text-slate-700 mt-0.5">Cewek 1</span>
+            </button>
+            <button type="button" data-avatar="girl2" class="avatar-opt p-1.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col items-center">
+              <div id="avPreviewGirl2" class="w-10 h-11 flex items-center justify-center"></div>
+              <span class="text-[9.5px] font-extrabold text-slate-700 mt-0.5">Cewek 2</span>
+            </button>
+          </div>
+        </div>
+
+        <p id="joinError" class="hidden text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-1.5"></p>
+
+        <button id="btnSubmitJoin" type="button" class="w-full py-3 rounded-2xl bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-display font-bold text-base shadow-[0_4px_0_#14532d] active:translate-y-0.5 transition">
+          🚀 Masuk Arena!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: HOST QR & ROSTER -->
+  <div id="rosterModal" class="hidden fixed inset-0 z-[55] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="modal-pop w-full max-w-md bg-white rounded-3xl p-5 shadow-2xl border-4 border-indigo-400 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="font-display text-lg font-bold text-indigo-900">Kode Room & Daftar Pemain</h2>
+          <p class="text-[11px] text-slate-500 font-semibold">Siswa scan QR atau ketik kode dari HP</p>
+        </div>
+        <button id="btnCloseRoster" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+      </div>
+
+      <div class="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-3 flex flex-col sm:flex-row items-center gap-3 mb-3">
+        <div id="qrBox" class="w-28 h-28 bg-white p-1.5 rounded-xl border border-indigo-200 shrink-0 flex items-center justify-center"></div>
+        <div class="flex-1 text-center sm:text-left min-w-0">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">Kode Masuk</div>
+          <div id="rosterCodeText" class="font-display text-3xl font-bold text-indigo-900 tracking-widest">----</div>
+          <button id="btnCopyJoinLink" type="button" class="mt-1.5 px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold transition">
+            📋 Salin Link Join
+          </button>
+          <p id="copyFeedback" class="hidden text-[10px] font-bold text-emerald-600 mt-1">Link tersalin!</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between text-xs font-extrabold text-slate-600 mb-1.5">
+        <span>Pemain Bergabung (<span id="rosterCount">0</span>)</span>
+        <span class="text-[10px] text-slate-400">Klik × untuk mengeluarkan</span>
+      </div>
+      <div id="rosterList" class="flex-1 overflow-y-auto scroll-thin space-y-1.5 max-h-48 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: FIREBASE SETUP -->
+  <div id="firebaseModal" class="hidden fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="modal-pop w-full max-w-md bg-white rounded-3xl p-5 shadow-2xl border-4 border-orange-400 max-h-[92vh] overflow-y-auto scroll-thin">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-display text-lg font-bold text-orange-800">🔥 Setup Firebase (Gratis)</h2>
+        <button id="btnCloseFirebase" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+      </div>
+
+      <ol class="text-[11px] text-slate-700 font-semibold space-y-1 bg-orange-50 border border-orange-200 rounded-2xl p-3 mb-3 list-decimal list-inside">
+        <li>Buka <strong>console.firebase.google.com</strong> → buat project baru.</li>
+        <li>Aktifkan <strong>Build → Realtime Database</strong> → pilih <em>Start in test mode</em>.</li>
+        <li>Buka <strong>Project Settings</strong> → <strong>Add app (Web &lt;/&gt;)</strong>.</li>
+        <li>Salin blok <code>firebaseConfig = { ... }</code> lalu tempel di bawah.</li>
+      </ol>
+
+      <label class="block text-[11px] font-extrabold text-slate-600 mb-1">Tempel kode firebaseConfig (JSON atau JS):</label>
+      <textarea id="firebaseConfigInput" rows="7" placeholder='{
+  "apiKey": "AIza...",
+  "authDomain": "projek.firebaseapp.com",
+  "databaseURL": "https://projek-default-rtdb.asia-southeast1.firebasedatabase.app",
+  "projectId": "projek",
+  "appId": "1:123:web:abc"
+}' class="w-full p-2.5 rounded-xl border-2 border-slate-300 focus:border-orange-500 font-mono text-[11px] outline-none"></textarea>
+
+      <p id="firebaseMsg" class="hidden mt-2 text-xs font-bold rounded-xl px-3 py-1.5"></p>
+
+      <div class="flex gap-2 mt-3">
+        <button id="btnSaveFirebase" type="button" class="flex-1 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-display font-bold text-sm shadow">
+          Simpan & Hubungkan
+        </button>
+        <button id="btnClearFirebase" type="button" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-extrabold">
+          Putus
+        </button>
+      </div>
+      <p class="text-[10px] text-slate-500 mt-2 leading-relaxed">
+        <strong>Tips untuk dibagikan ke siswa:</strong> Setelah berhasil, kamu bisa kirim <code>firebaseConfig</code>-nya ke saya untuk langsung ditanam paten di file HTML ini (di variabel <code>DEFAULT_FIREBASE_CONFIG</code>), supaya siswa di HP tidak perlu paste kode apa-apa!
+      </p>
+    </div>
+  </div>
+
+  <!-- MODAL: MANAJEMEN PAKET SOAL -->
+  <div id="bankModal" class="hidden fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="modal-pop w-full max-w-2xl bg-white rounded-3xl p-4 sm:p-5 shadow-2xl border-4 border-amber-400 max-h-[92vh] flex flex-col">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="font-display text-xl font-bold text-slate-900">📦 Manajemen Paket Soal</h2>
+          <p class="text-[11px] text-slate-500 font-semibold">Tambah paket baru otomatis muncul di pilihan menu & Host.</p>
+        </div>
+        <button id="btnCloseBank" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-3">
+        <select id="bankPkgSelect" class="sm:col-span-6 px-3 py-2 rounded-xl border-2 border-amber-300 bg-amber-50 text-xs sm:text-sm font-bold outline-none"></select>
+        <input id="newPkgName" type="text" placeholder="Nama paket baru..." class="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold outline-none focus:border-amber-500" />
+        <button id="btnAddPkg" type="button" class="sm:col-span-2 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold transition">
+          + Paket
+        </button>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 mb-3">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <input id="qInputText" type="text" placeholder="Tulis pernyataan PPKn di sini..." class="sm:col-span-7 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold outline-none focus:border-emerald-500" />
+          <select id="qInputAns" class="sm:col-span-2 px-2 py-2 rounded-xl border border-slate-300 text-xs font-extrabold outline-none">
+            <option value="true">✔ BENAR</option>
+            <option value="false">✘ SALAH</option>
+          </select>
+          <button id="btnAddQuestion" type="button" class="sm:col-span-3 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">
+            + Tambah Soal
+          </button>
+          <input id="qInputExplain" type="text" placeholder="Pembahasan singkat (opsional)..." class="sm:col-span-12 px-3 py-1.5 rounded-xl border border-slate-200 text-xs outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+
+      <div id="bankQuestionList" class="flex-1 overflow-y-auto scroll-thin space-y-1.5 pr-1 mb-3 min-h-[120px]"></div>
+
+      <div class="border-t border-slate-200 pt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-1.5">
+          <button id="btnExportJson" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold">⬇ Export JSON</button>
+          <label class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold cursor-pointer">
+            ⬆ Import JSON <input id="importJsonFile" type="file" accept=".json" class="hidden" />
+          </label>
+          <button id="btnDeletePkg" type="button" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-extrabold">Hapus Paket</button>
+        </div>
+        <div class="flex items-center gap-1.5 flex-1 sm:flex-initial">
+          <input id="sheetsCsvUrl" type="url" placeholder="Link CSV Google Sheets..." class="flex-1 sm:w-44 px-2.5 py-1.5 rounded-lg border border-sky-300 text-[11px] outline-none" />
+          <button id="btnSyncSheets" type="button" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold shrink-0">↻ Tarik Sheets</button>
+        </div>
+      </div>
+      <p id="bankStatusMsg" class="hidden text-[11px] font-bold text-emerald-700 mt-1.5"></p>
+    </div>
+  </div>
+
+  <!-- MODAL: GAME OVER / PODIUM -->
+  <div id="resultModal" class="hidden fixed inset-0 z-[65] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="modal-pop w-full max-w-sm bg-white rounded-3xl p-6 text-center shadow-2xl border-4 border-amber-400">
+      <div id="resEmoji" class="text-5xl mb-2">🏆</div>
+      <h2 id="resTitle" class="font-display text-2xl font-bold text-slate-900">Selesai!</h2>
+      <p id="resDesc" class="text-sm text-slate-600 font-semibold mt-1 mb-4"></p>
+      <div id="resWinners" class="mb-4 flex flex-wrap justify-center gap-1.5"></div>
+      <div class="flex gap-2">
+        <button id="btnPlayAgain" type="button" class="flex-1 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm shadow">
+          Main Lagi
+        </button>
+        <button id="btnResMenu" type="button" class="flex-1 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-display font-bold text-sm">
+          Menu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. DEFAULT FIREBASE CONFIG (Opsional: tanam paten di sini)
+    // =========================================================
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCoSnCe1hPwoqsqKIIU0SmmA-N_wkctbmk",
+      authDomain: "spn-kuis-benar-salah.firebaseapp.com",
+      databaseURL: "https://spn-kuis-benar-salah-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "spn-kuis-benar-salah",
+      storageBucket: "spn-kuis-benar-salah.firebasestorage.app",
+      messagingSenderId: "523397597842",
+      appId: "1:523397597842:web:a3fc9bc38bcbeaa10e344b",
+      measurementId: "G-XBD7PF4PH6"
+    };
+    // Contoh jika sudah ada config:
+    // const DEFAULT_FIREBASE_CONFIG = {
+    //   apiKey: "...",
+    //   authDomain: "...",
+    //   databaseURL: "https://...-default-rtdb.asia-southeast1.firebasedatabase.app",
+    //   projectId: "...",
+    //   appId: "..."
+    // };
+
+    const STORAGE_KEY_PKG = "hago_ppkn_packages_v1";
+    const STORAGE_KEY_FB = "hago_ppkn_firebase_cfg_v1";
+
+    const DEFAULT_PACKAGES = {
+      "Paket 1: Pancasila & UUD 1945": [
+        { text: "Pancasila disahkan sebagai dasar negara pada tanggal 18 Agustus 1945 oleh PPKI.", answer: true, explain: "Benar! PPKI mengesahkan UUD 1945 beserta Pancasila dalam Pembukaannya pada 18 Agustus 1945." },
+        { text: "Simbol sila ke-4 Pancasila adalah Pohon Beringin.", answer: false, explain: "Salah! Pohon Beringin adalah sila ke-3. Sila ke-4 berlambang Kepala Banteng." },
+        { text: "Pembukaan UUD 1945 terdiri dari 4 alinea.", answer: true, explain: "Benar! Empat alinea tersebut memuat dasar, tujuan, dan cita-cita kemerdekaan Indonesia." },
+        { text: "Bentuk pemerintahan negara Indonesia menurut UUD 1945 adalah Monarki.", answer: false, explain: "Salah! Pasal 1 ayat (1) UUD 1945 menegaskan bentuk negara Kesatuan dan bentuk pemerintahan Republik." },
+        { text: "Rumusan Pancasila yang sah tercantum pada alinea keempat Pembukaan UUD 1945.", answer: true, explain: "Benar! Alinea keempat memuat secara resmi lima sila Pancasila." },
+        { text: "Lembaga yang berwenang mengubah dan menetapkan UUD 1945 adalah DPR.", answer: false, explain: "Salah! Kewenangan mengubah dan menetapkan UUD 1945 berada pada MPR (Pasal 3 ayat 1)." },
+        { text: "Sila ke-5 Pancasila berbunyi 'Keadilan sosial bagi seluruh rakyat Indonesia'.", answer: true, explain: "Benar! Lambangnya adalah Padi dan Kapas." },
+        { text: "Masa jabatan Presiden dan Wakil Presiden maksimal dua kali dalam jabatan yang sama.", answer: true, explain: "Benar! Sesuai Pasal 7 UUD 1945 setelah amandemen." },
+        { text: "Ir. Soekarno mengusulkan nama Pancasila pada sidang BPUPKI tanggal 1 Juni 1945.", answer: true, explain: "Benar! Tanggal 1 Juni diperingati sebagai Hari Lahir Pancasila." },
+        { text: "Hak asasi manusia bersifat dapat dicabut oleh siapa saja tanpa aturan hukum.", answer: false, explain: "Salah! HAM melekat pada setiap manusia dan dilindungi oleh hukum dan UUD 1945." }
+      ],
+      "Paket 2: Bhinneka, Hukum & NKRI": [
+        { text: "Semboyan 'Bhinneka Tunggal Ika' diambil dari Kitab Sutasoma karya Mpu Tantular.", answer: true, explain: "Benar! Ditulis pada masa Kerajaan Majapahit." },
+        { text: "Norma kesopanan memiliki sanksi berupa penjara atau denda uang dari pengadilan.", answer: false, explain: "Salah! Sanksi norma kesopanan berupa teguran/cemoohan masyarakat, bukan penjara (norma hukum)." },
+        { text: "Musyawarah untuk mufakat merupakan pengamalan nilai sila ke-4 Pancasila.", answer: true, explain: "Benar! Mengutamakan diskusi bersama untuk keputusan yang adil." },
+        { text: "Warga negara Indonesia hanya memiliki hak tanpa perlu menjalankan kewajiban.", answer: false, explain: "Salah! Hak dan kewajiban harus dilaksanakan secara seimbang." },
+        { text: "Contoh kewajiban siswa di sekolah adalah menaati tata tertib yang berlaku.", answer: true, explain: "Benar! Menaati aturan menciptakan ketertiban dan kenyamanan belajar." },
+        { text: "Negara Indonesia adalah negara hukum sebagaimana tercantum dalam Pasal 1 ayat (3) UUD 1945.", answer: true, explain: "Benar! Setiap warga negara berkedudukan sama di hadapan hukum." },
+        { text: "Gotong royong membersihkan lingkungan sekolah mencerminkan sikap individualisme.", answer: false, explain: "Salah! Gotong royong justru mencerminkan persatuan dan kepedulian sosial." },
+        { text: "Wilayah Indonesia membentang dari Sabang sampai Merauke.", answer: true, explain: "Benar! Sabang di Aceh hingga Merauke di Papua Selatan." },
+        { text: "Pemilu di Indonesia dilaksanakan setiap 5 tahun sekali dengan asas LUBER JURDIL.", answer: true, explain: "Benar! Langsung, Umum, Bebas, Rahasia, Jujur, dan Adil." },
+        { text: "Toleransi beragama berarti memaksakan keyakinan kita kepada orang lain.", answer: false, explain: "Salah! Toleransi berarti menghormati kebebasan beragama tanpa paksaan." }
+      ]
+    };
+
+    const BOT_NAMES = ["Raka", "Siti", "Made", "Dina", "Bima", "Putu", "Nadia", "Fajar", "Luh", "Rizky", "Ayu"];
+
+    // =========================================================
+    // 2. SOUND SYNTH (Web Audio)
+    // =========================================================
+    let audioCtx = null;
+    let isMuted = false;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+    function playTone(freq, dur, type = "sine", vol = 0.14) {
+      if (isMuted) return;
+      try {
+        ensureAudio();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+    function sfxPick() { playTone(520, 0.08, "triangle", 0.12); }
+    function sfxCorrect() { playTone(587, 0.1, "triangle", 0.16); setTimeout(() => playTone(880, 0.18, "triangle", 0.18), 90); }
+    function sfxWrong() { playTone(210, 0.25, "sawtooth", 0.12); }
+    function sfxTick() { playTone(760, 0.04, "sine", 0.07); }
+    function sfxWin() {
+      [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.2, "triangle", 0.16), i * 110));
+      if (window.confetti) confetti({ particleCount: 95, spread: 75, origin: { y: 0.55 } });
+    }
+
+    // =========================================================
+    // 3. CHIBI AVATAR SVG GENERATOR
+    // =========================================================
+    function chibiSVG(avatar, isMe) {
+      const ring = isMe ? `<ellipse cx="26" cy="57" rx="20" ry="5.5" fill="none" stroke="#facc15" stroke-width="3.2"/>` : "";
+      if (avatar === "boy2") {
+        // Cowok 2: spiky brown hair + glasses
+        return `<svg viewBox="0 0 52 62" class="w-11 h-12 drop-shadow-sm">
+          <ellipse cx="26" cy="57" rx="14" ry="4" fill="rgba(120,53,15,0.24)"/>${ring}
+          <rect x="19" y="48" width="5.5" height="9" rx="2" fill="#1e3a8a" stroke="#0f172a" stroke-width="1.8"/>
+          <rect x="27.5" y="48" width="5.5" height="9" rx="2" fill="#1e3a8a" stroke="#0f172a" stroke-width="1.8"/>
+          <rect x="17" y="41" width="18" height="9" rx="2" fill="#1e3a8a" stroke="#0f172a" stroke-width="2"/>
+          <path d="M16 32 L36 32 L37 43 L15 43 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+          <path d="M25 33 L27 33 L27.5 40 L26 42 L24.5 40 Z" fill="#1d4ed8"/>
+          <circle cx="26" cy="22" r="12" fill="#fde68a" stroke="#0f172a" stroke-width="2.2"/>
+          <path d="M12 21 L15 9 L21 13 L26 5 L31 12 L38 8 L40 21 Q33 15 26 17 Q19 15 12 21 Z" fill="#57321a" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+          <rect x="16.5" y="20" width="8" height="6" rx="2" fill="rgba(255,255,255,0.55)" stroke="#0f172a" stroke-width="1.6"/>
+          <rect x="27.5" y="20" width="8" height="6" rx="2" fill="rgba(255,255,255,0.55)" stroke="#0f172a" stroke-width="1.6"/>
+          <line x1="24.5" y1="23" x2="27.5" y2="23" stroke="#0f172a" stroke-width="1.6"/>
+          <circle cx="20.5" cy="23" r="1.7" fill="#0f172a"/><circle cx="31.5" cy="23" r="1.7" fill="#0f172a"/>
+          <path d="M23 28.8 Q26 31.2 29 28.8" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>`;
+      }
+      if (avatar === "girl1" || avatar === "girl" || avatar === "hijab") {
+        // Cewek 1: shoulder-length black hair + red ribbon clip
+        return `<svg viewBox="0 0 52 62" class="w-11 h-12 drop-shadow-sm">
+          <ellipse cx="26" cy="57" rx="14" ry="4" fill="rgba(120,53,15,0.24)"/>${ring}
+          <path d="M18 42 L34 42 L37 56 L15 56 Z" fill="#1e3a8a" stroke="#0f172a" stroke-width="2"/>
+          <path d="M16 32 L36 32 L37 44 L15 44 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+          <path d="M24 33 L28 33 L27 40 L25 40 Z" fill="#dc2626"/>
+          <path d="M11 22 Q11 6 26 6 Q41 6 41 22 L43 35 L36 32 L16 32 L9 35 Z" fill="#1f2937" stroke="#0f172a" stroke-width="2"/>
+          <circle cx="26" cy="23" r="11" fill="#fde68a" stroke="#0f172a" stroke-width="2"/>
+          <path d="M14 20 Q20 10 38 19 Q34 11 26 11 Q17 11 14 20 Z" fill="#1f2937"/>
+          <path d="M32 13 L37 10 L36 16 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1"/>
+          <circle cx="22" cy="23.5" r="2" fill="#0f172a"/><circle cx="30" cy="23.5" r="2" fill="#0f172a"/>
+          <circle cx="18.5" cy="26.5" r="1.8" fill="#fca5a5" opacity="0.8"/><circle cx="33.5" cy="26.5" r="1.8" fill="#fca5a5" opacity="0.8"/>
+          <path d="M23 28.5 Q26 31 29 28.5" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>`;
+      }
+      if (avatar === "girl2") {
+        // Cewek 2: cute twin pigtails brown hair + yellow hair ties
+        return `<svg viewBox="0 0 52 62" class="w-11 h-12 drop-shadow-sm">
+          <ellipse cx="26" cy="57" rx="14" ry="4" fill="rgba(120,53,15,0.24)"/>${ring}
+          <circle cx="10" cy="25" r="6" fill="#451a03" stroke="#0f172a" stroke-width="1.8"/>
+          <circle cx="42" cy="25" r="6" fill="#451a03" stroke="#0f172a" stroke-width="1.8"/>
+          <circle cx="14.5" cy="21" r="2.2" fill="#facc15" stroke="#92400e" stroke-width="1.2"/>
+          <circle cx="37.5" cy="21" r="2.2" fill="#facc15" stroke="#92400e" stroke-width="1.2"/>
+          <path d="M18 42 L34 42 L37 56 L15 56 Z" fill="#1e3a8a" stroke="#0f172a" stroke-width="2"/>
+          <path d="M16 32 L36 32 L37 44 L15 44 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+          <path d="M24 33 L28 33 L27 40 L25 40 Z" fill="#1d4ed8"/>
+          <circle cx="26" cy="23" r="11" fill="#fde68a" stroke="#0f172a" stroke-width="2"/>
+          <path d="M14 21 Q15 7 26 7 Q37 7 38 21 Q32 14 26 16 Q20 14 14 21 Z" fill="#451a03" stroke="#0f172a" stroke-width="1.8"/>
+          <circle cx="22" cy="23.5" r="2" fill="#0f172a"/><circle cx="30" cy="23.5" r="2" fill="#0f172a"/>
+          <circle cx="18.5" cy="26.5" r="1.8" fill="#fca5a5" opacity="0.8"/><circle cx="33.5" cy="26.5" r="1.8" fill="#fca5a5" opacity="0.8"/>
+          <path d="M23 28.5 Q26 31 29 28.5" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>`;
+      }
+      // Cowok 1 (default): neat black hair + blue tie
+      return `<svg viewBox="0 0 52 62" class="w-11 h-12 drop-shadow-sm">
+        <ellipse cx="26" cy="57" rx="14" ry="4" fill="rgba(120,53,15,0.24)"/>${ring}
+        <rect x="19" y="48" width="5.5" height="9" rx="2" fill="#1e3a8a" stroke="#0f172a" stroke-width="1.8"/>
+        <rect x="27.5" y="48" width="5.5" height="9" rx="2" fill="#1e3a8a" stroke="#0f172a" stroke-width="1.8"/>
+        <rect x="17" y="41" width="18" height="9" rx="2" fill="#1e3a8a" stroke="#0f172a" stroke-width="2"/>
+        <path d="M16 32 L36 32 L37 43 L15 43 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+        <path d="M25 33 L27 33 L27.5 40 L26 42 L24.5 40 Z" fill="#1d4ed8"/>
+        <circle cx="26" cy="22" r="12" fill="#fde68a" stroke="#0f172a" stroke-width="2.2"/>
+        <path d="M13 21 Q14 7 26 7 Q38 7 39 21 Q33 15 26 17 Q19 14 13 21 Z" fill="#1f2937" stroke="#0f172a" stroke-width="1.8"/>
+        <circle cx="21.5" cy="23" r="2" fill="#0f172a"/><circle cx="30.5" cy="23" r="2" fill="#0f172a"/>
+        <path d="M23 28.5 Q26 31 29 28.5" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>`;
+    }
+
+    // =========================================================
+    // 4. PACKAGE STORAGE
+    // =========================================================
+    function loadPackages() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_PKG);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) return parsed;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_PACKAGES));
+    }
+    function savePackages() {
+      try { localStorage.setItem(STORAGE_KEY_PKG, JSON.stringify(packages)); } catch (e) {}
+    }
+
+    let packages = loadPackages();
+    let currentPkgName = Object.keys(packages)[0];
+
+    // =========================================================
+    // 5. FIREBASE INIT & HELPERS
+    // =========================================================
+    let fbConfig = null;
+    let fbApp = null;
+    let fbDb = null;
+
+    function loadFirebaseConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_FB);
+        if (raw) {
+          const c = JSON.parse(raw);
+          if (c && c.databaseURL && c.apiKey) return c;
+        }
+      } catch (e) {}
+      return DEFAULT_FIREBASE_CONFIG;
+    }
+
+    function initFirebase(cfg) {
+      if (!cfg || !cfg.databaseURL || !cfg.apiKey) {
+        fbConfig = null; fbDb = null;
+        updateFbBadge();
+        return false;
+      }
+      try {
+        if (firebase.apps && firebase.apps.length) {
+          fbApp = firebase.app();
+        } else {
+          fbApp = firebase.initializeApp(cfg);
+        }
+        fbDb = firebase.database();
+        fbConfig = cfg;
+        updateFbBadge();
+        return true;
+      } catch (e) {
+        console.error("Firebase init error:", e);
+        fbConfig = null; fbDb = null;
+        updateFbBadge();
+        return false;
+      }
+    }
+
+    function updateFbBadge() {
+      const el = document.getElementById("fbStatusText");
+      if (fbDb) {
+        el.textContent = "Status Firebase: Terhubung ✓ (Siap Live HP Siswa)";
+        el.className = "text-[11px] font-bold mt-1 text-emerald-700";
+      } else {
+        el.textContent = "Status Firebase: Belum disetting (Klik Setup Firebase)";
+        el.className = "text-[11px] font-bold mt-1 text-orange-600";
+      }
+    }
+
+    function parseFirebaseConfigInput(str) {
+      const trimmed = str.trim();
+      try { return JSON.parse(trimmed); } catch (e) {}
+      const match = trimmed.match(/\{[\s\S]*\}/);
+      if (!match) throw new Error("Format config tidak ditemukan.");
+      let objStr = match[0]
+        .replace(/\/\/.*$/gm, "")
+        .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
+        .replace(/'/g, '"')
+        .replace(/,\s*}/g, "}");
+      return JSON.parse(objStr);
+    }
+
+    // =========================================================
+    // 6. GLOBAL GAME STATE
+    // =========================================================
+    // role: "solo" | "host" | "player"
+    let role = "solo";
+    let roomCode = null;
+    let myPlayerId = null;
+    let selectedAvatar = "boy1";
+
+    let players = {};        // map playerId -> { id, name, avatar, alive, pick, score }
+    let meta = {
+      status: "lobby",       // "lobby" | "question" | "reveal" | "finished"
+      pkgName: currentPkgName,
+      qIndex: -1,
+      totalQ: 0,
+      timerSec: 10,
+      timerEndMs: 0,
+      paused: false,
+      remainingOnPause: 10,
+      currentQ: null
+    };
+    let hostDeck = [];
+    let timerInterval = null;
+    let lastTickSec = -1;
+
+    // Firebase refs
+    let roomMetaRef = null;
+    let roomPlayersRef = null;
+
+    function detachRoomListeners() {
+      if (roomMetaRef) { roomMetaRef.off(); roomMetaRef = null; }
+      if (roomPlayersRef) { roomPlayersRef.off(); roomPlayersRef = null; }
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    }
+
+    function genRoomCode() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+    function genPlayerId() {
+      return "p_" + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+    }
+
+    // =========================================================
+    // 7. DOM ELEMENTS
+    // =========================================================
+    const studentsLayer = document.getElementById("studentsLayer");
+    const pkgBadge = document.getElementById("pkgBadge");
+    const aliveBadge = document.getElementById("aliveBadge");
+    const roomPill = document.getElementById("roomPill");
+    const roomCodeBadge = document.getElementById("roomCodeBadge");
+    const roundLabel = document.getElementById("roundLabel");
+    const statementText = document.getElementById("statementText");
+    const timerText = document.getElementById("timerText");
+    const timerBar = document.getElementById("timerBar");
+    const explainBanner = document.getElementById("explainBanner");
+    const explainContent = document.getElementById("explainContent");
+    const btnPause = document.getElementById("btnPause");
+    const btnRoster = document.getElementById("btnRoster");
+    const soloControls = document.getElementById("soloControls");
+    const hostControls = document.getElementById("hostControls");
+    const btnBenar = document.getElementById("btnBenar");
+    const btnSalah = document.getElementById("btnSalah");
+    const elimOverlay = document.getElementById("elimOverlay");
+    const zoneLeft = document.getElementById("zoneLeft");
+    const zoneRight = document.getElementById("zoneRight");
+    const countLeftEl = document.getElementById("countLeft");
+    const countRightEl = document.getElementById("countRight");
+    const statusFooter = document.getElementById("statusFooter");
+
+    // =========================================================
+    // 8. RENDER ARENA (CHIBI + NAMES ABOVE HEAD!)
+    // =========================================================
+    function getSortedPlayerList() {
+      return Object.entries(players)
+        .map(([id, p]) => ({ id, ...p }))
+        .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+    }
+
+    function renderPlayers(forceRecompute = false) {
+      const list = getSortedPlayerList();
+      const aliveList = list.filter(p => p.alive !== false);
+      const aliveIds = new Set(aliveList.map(p => p.id));
+
+      // Remove stale DOM nodes
+      studentsLayer.querySelectorAll(".student-unit").forEach(el => {
+        if (!players[el.dataset.id]) el.remove();
+      });
+
+      const leftGroup = [];
+      const rightGroup = [];
+      const centerGroup = [];
+
+      list.forEach(p => {
+        let el = studentsLayer.querySelector(`.student-unit[data-id="${p.id}"]`);
+        const isMe = (role !== "host" && p.id === myPlayerId);
+        if (!el) {
+          el = document.createElement("div");
+          el.className = "student-unit" + (isMe ? " is-player" : "");
+          el.dataset.id = p.id;
+          el.innerHTML = `<div class="student-name"></div><div class="avatar-svg"></div>`;
+          studentsLayer.appendChild(el);
+        }
+        el.classList.toggle("is-player", isMe);
+        el.querySelector(".student-name").textContent = isMe ? `★ ${p.name}` : p.name;
+        const svgWrap = el.querySelector(".avatar-svg");
+        if (forceRecompute || !svgWrap.dataset.av || svgWrap.dataset.av !== p.avatar || svgWrap.dataset.me !== String(isMe)) {
+          svgWrap.innerHTML = chibiSVG(p.avatar || "boy", isMe);
+          svgWrap.dataset.av = p.avatar || "boy";
+          svgWrap.dataset.me = String(isMe);
+        }
+
+        if (p.alive === false) {
+          el.classList.add("eliminated");
+        } else {
+          el.classList.remove("eliminated");
+          if (p.pick === "B") leftGroup.push(el);
+          else if (p.pick === "S") rightGroup.push(el);
+          else centerGroup.push(el);
+        }
+      });
+
+      // Position groups neatly
+      const positionGroup = (arr, xMin, xMax, yMin, yMax) => {
+        const n = arr.length;
+        if (!n) return;
+        const cols = n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5;
+        const rows = Math.ceil(n / cols);
+        arr.forEach((el, idx) => {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const x = cols === 1 ? (xMin + xMax) / 2 : xMin + (c + 0.5) * ((xMax - xMin) / cols);
+          const y = rows === 1 ? (yMin + yMax) / 2 : yMin + (r + 0.5) * ((yMax - yMin) / rows);
+          el.style.left = x + "%";
+          el.style.top = y + "%";
+        });
+      };
+
+      positionGroup(leftGroup, 5, 45, 22, 90);
+      positionGroup(rightGroup, 55, 95, 22, 90);
+      positionGroup(centerGroup, 26, 74, 22, 90);
+
+      countLeftEl.textContent = String(leftGroup.length);
+      countRightEl.textContent = String(rightGroup.length);
+      aliveBadge.textContent = `👥 ${aliveList.length}/${list.length}`;
+
+      // Update roster list if open
+      renderRosterList(list);
+    }
+
+    function renderRosterList(list) {
+      const box = document.getElementById("rosterList");
+      document.getElementById("rosterCount").textContent = String(list.length);
+      if (!list.length) {
+        box.innerHTML = `<div class="text-center text-xs text-slate-400 py-6 font-semibold">Belum ada siswa yang masuk. Tampilkan QR di layar PID!</div>`;
+        return;
+      }
+      box.innerHTML = "";
+      list.forEach(p => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border " + (p.alive === false ? "bg-red-50 border-red-200 opacity-70" : "bg-slate-50 border-slate-200");
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-sm">${(p.avatar === "girl1" || p.avatar === "girl2" || p.avatar === "girl") ? "👧" : "👦"}</span>
+            <span class="text-xs font-extrabold text-slate-800 truncate">${p.name}</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full ${p.alive === false ? "bg-red-200 text-red-800" : "bg-emerald-100 text-emerald-800"}">${p.alive === false ? "Gugur" : "Aktif"}</span>
+          </div>
+          ${role === "host" ? `<button type="button" data-kick="${p.id}" class="text-red-500 hover:bg-red-100 rounded-lg px-2 py-0.5 text-xs font-extrabold">×</button>` : ""}
+        `;
+        const kb = row.querySelector("[data-kick]");
+        if (kb) kb.addEventListener("click", () => {
+          if (fbDb && roomCode) fbDb.ref(`rooms/${roomCode}/players/${p.id}`).remove();
+        });
+        box.appendChild(row);
+      });
+    }
+
+    function updateUIByMeta() {
+      pkgBadge.textContent = meta.pkgName || "Paket Soal";
+      const isHost = role === "host";
+      const isPlayer = role === "player";
+      const me = players[myPlayerId];
+
+      roomPill.classList.toggle("hidden", role === "solo");
+      roomCodeBadge.textContent = roomCode || "----";
+      btnRoster.classList.toggle("hidden", role !== "host");
+      soloControls.classList.toggle("hidden", isHost);
+      hostControls.classList.toggle("hidden", !isHost);
+      btnPause.classList.toggle("hidden", !(meta.status === "question" && (isHost || role === "solo")));
+
+      // Eliminated overlay on student HP
+      const showElim = isPlayer && me && me.alive === false && meta.status !== "finished" && meta.status !== "lobby";
+      elimOverlay.classList.toggle("hidden", !showElim);
+
+      // Statement & round text
+      if (meta.status === "lobby") {
+        roundLabel.textContent = isHost ? `Lobby • Room ${roomCode}` : "Menunggu Guru Memulai";
+        statementText.textContent = isHost
+          ? "Tampilkan QR di tombol 👥 QR, tunggu siswa masuk, lalu klik Mulai Game!"
+          : "Kamu sudah masuk! Tunggu guru memulai pertanyaan...";
+        explainBanner.classList.add("hidden");
+        zoneLeft.className = "zone-overlay zone-left";
+        zoneRight.className = "zone-overlay zone-right";
+        timerBar.style.width = "100%";
+        timerText.textContent = `${meta.timerSec}s`;
+      } else if (meta.status === "question" && meta.currentQ) {
+        roundLabel.textContent = `Soal ${meta.qIndex + 1} / ${meta.totalQ}`;
+        statementText.textContent = meta.currentQ.text;
+        explainBanner.classList.add("hidden");
+        zoneLeft.className = "zone-overlay zone-left";
+        zoneRight.className = "zone-overlay zone-right";
+      } else if (meta.status === "reveal" && meta.currentQ) {
+        roundLabel.textContent = `Pembahasan Soal ${meta.qIndex + 1} / ${meta.totalQ}`;
+        statementText.textContent = meta.currentQ.text;
+        const ansIsTrue = !!meta.currentQ.answer;
+        zoneLeft.className = "zone-overlay zone-left " + (ansIsTrue ? "zone-win" : "zone-lose");
+        zoneRight.className = "zone-overlay zone-right " + (!ansIsTrue ? "zone-win" : "zone-lose");
+
+        explainBanner.classList.remove("hidden");
+        explainBanner.className = `mt-2 mx-1 px-4 py-2 rounded-2xl border-2 text-xs sm:text-sm font-bold shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+          ansIsTrue ? "bg-emerald-50 border-emerald-500 text-emerald-900" : "bg-red-50 border-red-400 text-red-900"
+        }`;
+        explainContent.innerHTML = `<span class="font-extrabold">Jawaban: ${ansIsTrue ? "✔ BENAR" : "✘ SALAH"}.</span> ${meta.currentQ.explain || ""}`;
+      }
+
+      // Highlight my pick
+      const myPick = me ? me.pick : null;
+      btnBenar.classList.toggle("selected-pick", myPick === "B");
+      btnSalah.classList.toggle("selected-pick", myPick === "S");
+      const canVote = meta.status === "question" && (!me || me.alive !== false) && !meta.paused;
+      btnBenar.disabled = !canVote;
+      btnSalah.disabled = !canVote;
+
+      // Host buttons state
+      if (isHost) {
+        document.getElementById("btnHostStart").classList.toggle("hidden", meta.status !== "lobby");
+        document.getElementById("btnHostReveal").classList.toggle("hidden", meta.status !== "question");
+        document.getElementById("btnHostNext").classList.toggle("hidden", meta.status !== "reveal");
+        btnPause.textContent = meta.paused ? "▶ Lanjut" : "⏸ Jeda";
+      }
+
+      if (meta.status === "finished") {
+        showFinishModal();
+      } else {
+        document.getElementById("resultModal").classList.add("hidden");
+      }
+
+      renderPlayers();
+    }
+
+    function startVisualTimerLoop() {
+      if (timerInterval) clearInterval(timerInterval);
+      lastTickSec = -1;
+      timerInterval = setInterval(() => {
+        if (meta.status !== "question") return;
+        let rem = meta.paused ? meta.remainingOnPause : Math.max(0, (meta.timerEndMs - Date.now()) / 1000);
+        const pct = Math.max(0, Math.min(100, (rem / (meta.timerSec || 10)) * 100));
+        timerBar.style.width = pct + "%";
+        timerText.textContent = `${Math.ceil(rem)}s`;
+        const secInt = Math.ceil(rem);
+        if (!meta.paused && secInt <= 3 && secInt > 0 && secInt !== lastTickSec) {
+          lastTickSec = secInt;
+          sfxTick();
+        }
+        if (!meta.paused && rem <= 0) {
+          if (role === "host") hostRevealAnswer();
+          else if (role === "solo") soloRevealAnswer();
+        }
+      }, 120);
+    }
+
+    // =========================================================
+    // 9. HOST (LIVE FIREBASE)
+    // =========================================================
+    function generateQrCode(url) {
+      const box = document.getElementById("qrBox");
+      try {
+        const qr = qrcode(0, "M");
+        qr.addData(url);
+        qr.make();
+        box.innerHTML = qr.createSvgTag({ scalable: true, margin: 2 });
+        const svg = box.querySelector("svg");
+        if (svg) { svg.style.width = "100%"; svg.style.height = "100%"; }
+      } catch (e) {
+        box.innerHTML = `<span class="text-[10px] font-bold text-slate-500">QR tidak tersedia</span>`;
+      }
+    }
+
+    function getJoinUrl() {
+      const base = window.location.href.split("?")[0].split("#")[0];
+      return `${base}?room=${roomCode}`;
+    }
+
+    function startAsHost() {
+      if (!fbDb) {
+        openFirebaseModal("Hubungkan Firebase terlebih dahulu untuk membuat Room Live.");
+        return;
+      }
+      detachRoomListeners();
+      role = "host";
+      myPlayerId = null;
+      roomCode = genRoomCode();
+      currentPkgName = document.getElementById("menuPkgSelect").value || Object.keys(packages)[0];
+      const timerSec = parseInt(document.getElementById("menuTimerSelect").value, 10) || 10;
+      hostDeck = [...(packages[currentPkgName] || [])].sort(() => Math.random() - 0.5);
+      players = {};
+      meta = {
+        status: "lobby",
+        pkgName: currentPkgName,
+        qIndex: -1,
+        totalQ: hostDeck.length,
+        timerSec,
+        timerEndMs: 0,
+        paused: false,
+        remainingOnPause: timerSec,
+        currentQ: null,
+        createdAt: Date.now()
+      };
+
+      const rootRef = fbDb.ref(`rooms/${roomCode}`);
+      rootRef.set({ meta, players: {} });
+
+      roomMetaRef = rootRef.child("meta");
+      roomPlayersRef = rootRef.child("players");
+      roomMetaRef.on("value", snap => {
+        if (snap.exists()) { meta = snap.val(); updateUIByMeta(); }
+      });
+      roomPlayersRef.on("value", snap => {
+        players = snap.val() || {};
+        renderPlayers();
+      });
+
+      document.getElementById("rosterCodeText").textContent = roomCode;
+      generateQrCode(getJoinUrl());
+      document.getElementById("menuModal").classList.add("hidden");
+      document.getElementById("rosterModal").classList.remove("hidden");
+      statusFooter.textContent = `Mode Host PID aktif • Room ${roomCode} • Menunggu siswa bergabung dari HP.`;
+      startVisualTimerLoop();
+      updateUIByMeta();
+    }
+
+    function hostStartOrNextQuestion() {
+      if (!fbDb || !roomCode) return;
+      const aliveCount = getSortedPlayerList().filter(p => p.alive !== false).length;
+      if (meta.status === "lobby" && aliveCount === 0) {
+        statusFooter.textContent = "Tunggu minimal 1 siswa masuk dulu sebelum mulai!";
+        return;
+      }
+      const nextIdx = meta.qIndex + 1;
+      if (nextIdx >= hostDeck.length || (meta.status === "reveal" && aliveCount <= 1)) {
+        fbDb.ref(`rooms/${roomCode}/meta`).update({ status: "finished", paused: false });
+        return;
+      }
+
+      // Reset picks for living players
+      const updates = {};
+      Object.entries(players).forEach(([id, p]) => {
+        if (p.alive !== false) updates[`players/${id}/pick`] = null;
+      });
+      const q = hostDeck[nextIdx];
+      updates["meta/status"] = "question";
+      updates["meta/qIndex"] = nextIdx;
+      updates["meta/currentQ"] = q;
+      updates["meta/paused"] = false;
+      updates["meta/remainingOnPause"] = meta.timerSec;
+      updates["meta/timerEndMs"] = Date.now() + meta.timerSec * 1000;
+      fbDb.ref(`rooms/${roomCode}`).update(updates);
+      document.getElementById("rosterModal").classList.add("hidden");
+    }
+
+    function hostRevealAnswer() {
+      if (!fbDb || !roomCode || meta.status !== "question") return;
+      const correctPick = meta.currentQ && meta.currentQ.answer ? "B" : "S";
+      const updates = {};
+      Object.entries(players).forEach(([id, p]) => {
+        if (p.alive !== false) {
+          if (p.pick === correctPick) {
+            updates[`players/${id}/score`] = (p.score || 0) + 1;
+          } else {
+            updates[`players/${id}/alive`] = false;
+            updates[`players/${id}/eliminatedAt`] = Date.now();
+          }
+        }
+      });
+      updates["meta/status"] = "reveal";
+      updates["meta/paused"] = false;
+      fbDb.ref(`rooms/${roomCode}`).update(updates);
+      sfxCorrect();
+    }
+
+    function hostTogglePause() {
+      if (!fbDb || !roomCode || meta.status !== "question") return;
+      if (meta.paused) {
+        fbDb.ref(`rooms/${roomCode}/meta`).update({
+          paused: false,
+          timerEndMs: Date.now() + (meta.remainingOnPause || 5) * 1000
+        });
+      } else {
+        const rem = Math.max(1, (meta.timerEndMs - Date.now()) / 1000);
+        fbDb.ref(`rooms/${roomCode}/meta`).update({
+          paused: true,
+          remainingOnPause: rem
+        });
+      }
+    }
+
+    function hostResetRound() {
+      if (!fbDb || !roomCode) return;
+      hostDeck = [...(packages[currentPkgName] || [])].sort(() => Math.random() - 0.5);
+      const updates = {};
+      Object.keys(players).forEach(id => {
+        updates[`players/${id}/alive`] = true;
+        updates[`players/${id}/pick`] = null;
+        updates[`players/${id}/score`] = 0;
+      });
+      updates["meta/status"] = "lobby";
+      updates["meta/qIndex"] = -1;
+      updates["meta/totalQ"] = hostDeck.length;
+      updates["meta/currentQ"] = null;
+      updates["meta/paused"] = false;
+      fbDb.ref(`rooms/${roomCode}`).update(updates);
+    }
+
+    // =========================================================
+    // 10. PLAYER (STUDENT HP LIVE FIREBASE)
+    // =========================================================
+    function showJoinError(msg) {
+      const el = document.getElementById("joinError");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    async function joinRoomAsPlayer() {
+      const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
+      const name = document.getElementById("joinNameInput").value.trim().slice(0, 14);
+      document.getElementById("joinError").classList.add("hidden");
+
+      if (!fbDb) {
+        showJoinError("Firebase belum terhubung. Minta guru untuk setup Firebase dulu.");
+        return;
+      }
+      if (!code || code.length < 3) {
+        showJoinError("Masukkan kode room dari layar PID!");
+        return;
+      }
+      if (!name) {
+        showJoinError("Isi nama kamu dulu ya!");
+        return;
+      }
+
+      try {
+        const snap = await fbDb.ref(`rooms/${code}/meta`).once("value");
+        if (!snap.exists()) {
+          showJoinError(`Room "${code}" tidak ditemukan. Cek kodenya lagi ya!`);
+          return;
+        }
+        detachRoomListeners();
+        role = "player";
+        roomCode = code;
+        myPlayerId = genPlayerId();
+        const meObj = {
+          name,
+          avatar: selectedAvatar,
+          alive: true,
+          pick: null,
+          score: 0,
+          joinedAt: Date.now()
+        };
+        await fbDb.ref(`rooms/${roomCode}/players/${myPlayerId}`).set(meObj);
+
+        roomMetaRef = fbDb.ref(`rooms/${roomCode}/meta`);
+        roomPlayersRef = fbDb.ref(`rooms/${roomCode}/players`);
+        roomMetaRef.on("value", s => {
+          if (s.exists()) {
+            const prevStatus = meta.status;
+            meta = s.val();
+            if (prevStatus === "question" && meta.status === "reveal") {
+              const me = players[myPlayerId];
+              const rightPick = meta.currentQ && meta.currentQ.answer ? "B" : "S";
+              if (me && me.pick === rightPick) sfxCorrect();
+              else sfxWrong();
+            }
+            updateUIByMeta();
+          }
+        });
+        roomPlayersRef.on("value", s => {
+          players = s.val() || {};
+          renderPlayers();
+          const me = players[myPlayerId];
+          if (me && me.alive === false && meta.status !== "lobby" && meta.status !== "finished") {
+            elimOverlay.classList.remove("hidden");
+          }
+        });
+
+        document.getElementById("joinModal").classList.add("hidden");
+        document.getElementById("menuModal").classList.add("hidden");
+        statusFooter.textContent = `Terhubung sebagai ${name} di Room ${roomCode}.`;
+        startVisualTimerLoop();
+      } catch (e) {
+        showJoinError("Gagal terhubung ke room. Cek koneksi internet.");
+      }
+    }
+
+    function sendPick(pick) {
+      if (meta.status !== "question" || meta.paused) return;
+      const me = players[myPlayerId];
+      if (me && me.alive === false) return;
+      sfxPick();
+
+      if (role === "player" && fbDb && roomCode) {
+        fbDb.ref(`rooms/${roomCode}/players/${myPlayerId}/pick`).set(pick);
+      } else if (role === "solo") {
+        players[myPlayerId].pick = pick;
+        renderPlayers();
+      }
+    }
+
+    // =========================================================
+    // 11. SOLO SIMULATION MODE (Works offline/no Firebase!)
+    // =========================================================
+    function startSoloSimulation() {
+      detachRoomListeners();
+      role = "solo";
+      roomCode = null;
+      myPlayerId = "me_solo";
+      currentPkgName = document.getElementById("menuPkgSelect").value || Object.keys(packages)[0];
+      const timerSec = parseInt(document.getElementById("menuTimerSelect").value, 10) || 10;
+      hostDeck = [...(packages[currentPkgName] || [])].sort(() => Math.random() - 0.5);
+
+      players = {};
+      players[myPlayerId] = { name: "Kamu", avatar: selectedAvatar, alive: true, pick: null, score: 0, joinedAt: 1 };
+      BOT_NAMES.forEach((n, i) => {
+        players["bot_" + i] = {
+          name: n,
+          avatar: ["boy1", "girl1", "boy2", "girl2"][i % 4],
+          alive: true, pick: null, score: 0, joinedAt: i + 2
+        };
+      });
+
+      meta = {
+        status: "lobby", pkgName: currentPkgName, qIndex: -1, totalQ: hostDeck.length,
+        timerSec, timerEndMs: 0, paused: false, remainingOnPause: timerSec, currentQ: null
+      };
+
+      document.getElementById("menuModal").classList.add("hidden");
+      statusFooter.textContent = "Mode Simulasi Solo aktif — kamu melawan 11 bot siswa SMP.";
+      startVisualTimerLoop();
+      soloNextQuestion();
+    }
+
+    function soloNextQuestion() {
+      const nextIdx = meta.qIndex + 1;
+      const aliveBots = Object.values(players).filter(p => p.alive && p !== players[myPlayerId]);
+      if (nextIdx >= hostDeck.length || aliveBots.length === 0) {
+        meta.status = "finished";
+        updateUIByMeta();
+        return;
+      }
+      Object.values(players).forEach(p => { if (p.alive) p.pick = null; });
+      meta.status = "question";
+      meta.qIndex = nextIdx;
+      meta.currentQ = hostDeck[nextIdx];
+      meta.paused = false;
+      meta.remainingOnPause = meta.timerSec;
+      meta.timerEndMs = Date.now() + meta.timerSec * 1000;
+      updateUIByMeta();
+
+      // Bots decide gradually
+      const correctPick = meta.currentQ.answer ? "B" : "S";
+      Object.entries(players).forEach(([id, p]) => {
+        if (id === myPlayerId || !p.alive) return;
+        const delay = 1000 + Math.random() * 4000;
+        setTimeout(() => {
+          if (role === "solo" && meta.status === "question" && p.alive) {
+            p.pick = Math.random() < 0.72 ? correctPick : (correctPick === "B" ? "S" : "B");
+            renderPlayers();
+          }
+        }, delay);
+      });
+    }
+
+    function soloRevealAnswer() {
+      if (meta.status !== "question") return;
+      const correctPick = meta.currentQ.answer ? "B" : "S";
+      Object.values(players).forEach(p => {
+        if (p.alive) {
+          if (p.pick === correctPick) p.score += 1;
+          else p.alive = false;
+        }
+      });
+      meta.status = "reveal";
+      if (players[myPlayerId].alive) sfxCorrect(); else sfxWrong();
+      updateUIByMeta();
+
+      setTimeout(() => {
+        if (role !== "solo" || meta.status !== "reveal") return;
+        if (!players[myPlayerId].alive) {
+          meta.status = "finished";
+          updateUIByMeta();
+        } else {
+          soloNextQuestion();
+        }
+      }, 2600);
+    }
+
+    function showFinishModal() {
+      const alive = getSortedPlayerList().filter(p => p.alive !== false);
+      const modal = document.getElementById("resultModal");
+      const title = document.getElementById("resTitle");
+      const desc = document.getElementById("resDesc");
+      const winners = document.getElementById("resWinners");
+      winners.innerHTML = "";
+      if (alive.length > 0) {
+        sfxWin();
+        title.textContent = alive.length === 1 ? `Juara: ${alive[0].name}!` : `${alive.length} Siswa Bertahan!`;
+        desc.textContent = "Hebat banget! Semua tantangan PPKn selesai.";
+        alive.slice(0, 12).forEach(p => {
+          const pill = document.createElement("span");
+          pill.className = "px-2.5 py-1 rounded-full bg-amber-100 border border-amber-400 text-amber-900 text-xs font-extrabold";
+          pill.textContent = `🏆 ${p.name}`;
+          winners.appendChild(pill);
+        });
+      } else {
+        title.textContent = "Semua Tereliminasi!";
+        desc.textContent = "Yuk coba lagi dan lebih teliti baca pernyataannya.";
+      }
+      modal.classList.remove("hidden");
+    }
+
+    // =========================================================
+    // 12. PAKET SOAL MANAGER
+    // =========================================================
+    function refreshPkgDropdowns() {
+      const names = Object.keys(packages);
+      if (!packages[currentPkgName]) currentPkgName = names[0];
+      ["menuPkgSelect", "bankPkgSelect"].forEach(id => {
+        const sel = document.getElementById(id);
+        const prev = sel.value;
+        sel.innerHTML = "";
+        names.forEach(n => {
+          const opt = document.createElement("option");
+          opt.value = n;
+          opt.textContent = `${n} (${packages[n].length} soal)`;
+          sel.appendChild(opt);
+        });
+        sel.value = packages[prev] ? prev : currentPkgName;
+      });
+    }
+
+    function renderBankList() {
+      const name = document.getElementById("bankPkgSelect").value || currentPkgName;
+      const list = packages[name] || [];
+      const box = document.getElementById("bankQuestionList");
+      box.innerHTML = "";
+      if (!list.length) {
+        box.innerHTML = `<div class="text-center text-xs text-slate-400 py-6 font-semibold">Belum ada soal di paket ini.</div>`;
+        return;
+      }
+      list.forEach((q, idx) => {
+        const row = document.createElement("div");
+        row.className = "flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs";
+        row.innerHTML = `
+          <span class="px-1.5 py-0.5 rounded-md font-extrabold text-[10px] shrink-0 ${q.answer ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}">${q.answer ? "BENAR" : "SALAH"}</span>
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-slate-800">${idx + 1}. ${q.text}</div>
+            ${q.explain ? `<div class="text-[11px] text-slate-500 mt-0.5">${q.explain}</div>` : ""}
+          </div>
+          <button type="button" data-del="${idx}" class="text-red-500 hover:bg-red-100 rounded-lg px-1.5 py-0.5 font-extrabold shrink-0">✕</button>
+        `;
+        row.querySelector("[data-del]").addEventListener("click", () => {
+          packages[name].splice(idx, 1);
+          savePackages(); refreshPkgDropdowns(); renderBankList();
+        });
+        box.appendChild(row);
+      });
+    }
+
+    function showBankMsg(msg, isErr = false) {
+      const el = document.getElementById("bankStatusMsg");
+      el.textContent = msg;
+      el.className = `text-[11px] font-bold mt-1.5 ${isErr ? "text-red-600" : "text-emerald-700"}`;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 4000);
+    }
+
+    function parseCsvLine(line) {
+      const out = []; let cur = ""; let inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') inQ = !inQ;
+        else if (ch === "," && !inQ) { out.push(cur.trim()); cur = ""; }
+        else cur += ch;
+      }
+      out.push(cur.trim());
+      return out;
+    }
+
+    async function syncFromSheetsCsv() {
+      const url = document.getElementById("sheetsCsvUrl").value.trim();
+      if (!url) return showBankMsg("Tempel link CSV publik Google Sheets dulu!", true);
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Gagal mengunduh CSV.");
+        const text = await res.text();
+        const lines = text.split(/\r?\n/).filter(l => l.trim());
+        const imported = {};
+        let count = 0;
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCsvLine(lines[i]);
+          if (cols.length < 3) continue;
+          const pkg = cols[0] || "Paket Sheets";
+          const qText = cols[1];
+          const ansStr = (cols[2] || "").toUpperCase();
+          const explain = cols[3] || "";
+          if (!qText) continue;
+          if (!imported[pkg]) imported[pkg] = [];
+          imported[pkg].push({ text: qText, answer: ansStr.startsWith("B") || ansStr === "TRUE" || ansStr === "1", explain });
+          count++;
+        }
+        if (!count) return showBankMsg("Tidak ada baris soal valid ditemukan.", true);
+        Object.keys(imported).forEach(k => { packages[k] = imported[k]; });
+        savePackages(); refreshPkgDropdowns(); renderBankList();
+        showBankMsg(`Berhasil menarik ${count} soal dari Google Sheets!`);
+      } catch (e) {
+        showBankMsg("Gagal menarik CSV. Pastikan link sudah dipublikasikan sebagai CSV.", true);
+      }
+    }
+
+    // =========================================================
+    // 13. OPEN/CLOSE HELPERS & EVENTS
+    // =========================================================
+    function openFirebaseModal(msg) {
+      document.getElementById("firebaseModal").classList.remove("hidden");
+      if (fbConfig) document.getElementById("firebaseConfigInput").value = JSON.stringify(fbConfig, null, 2);
+      const m = document.getElementById("firebaseMsg");
+      if (msg) {
+        m.textContent = msg;
+        m.className = "mt-2 text-xs font-bold rounded-xl px-3 py-1.5 bg-orange-50 text-orange-800 border border-orange-200";
+        m.classList.remove("hidden");
+      } else {
+        m.classList.add("hidden");
+      }
+    }
+
+    document.getElementById("btnOpenHost").addEventListener("click", startAsHost);
+    document.getElementById("btnOpenJoin").addEventListener("click", () => {
+      document.getElementById("joinModal").classList.remove("hidden");
+    });
+    document.getElementById("btnCloseJoin").addEventListener("click", () => document.getElementById("joinModal").classList.add("hidden"));
+    document.getElementById("btnSubmitJoin").addEventListener("click", joinRoomAsPlayer);
+    document.getElementById("btnStartSolo").addEventListener("click", startSoloSimulation);
+
+    document.getElementById("btnOpenFirebase").addEventListener("click", () => openFirebaseModal(""));
+    document.getElementById("btnCloseFirebase").addEventListener("click", () => document.getElementById("firebaseModal").classList.add("hidden"));
+    document.getElementById("btnSaveFirebase").addEventListener("click", () => {
+      const m = document.getElementById("firebaseMsg");
+      try {
+        const parsed = parseFirebaseConfigInput(document.getElementById("firebaseConfigInput").value);
+        if (!parsed.databaseURL || !parsed.apiKey) throw new Error("Wajib ada apiKey dan databaseURL.");
+        if (!initFirebase(parsed)) throw new Error("Gagal inisialisasi Firebase.");
+        try { localStorage.setItem(STORAGE_KEY_FB, JSON.stringify(parsed)); } catch (e) {}
+        m.textContent = "Firebase berhasil terhubung! Sekarang kamu bisa Buat Room.";
+        m.className = "mt-2 text-xs font-bold rounded-xl px-3 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200";
+        m.classList.remove("hidden");
+      } catch (e) {
+        m.textContent = "Error: " + e.message;
+        m.className = "mt-2 text-xs font-bold rounded-xl px-3 py-1.5 bg-red-50 text-red-700 border border-red-200";
+        m.classList.remove("hidden");
+      }
+    });
+    document.getElementById("btnClearFirebase").addEventListener("click", () => {
+      try { localStorage.removeItem(STORAGE_KEY_FB); } catch (e) {}
+      fbConfig = null; fbDb = null;
+      document.getElementById("firebaseConfigInput").value = "";
+      updateFbBadge();
+      const m = document.getElementById("firebaseMsg");
+      m.textContent = "Koneksi Firebase dilepas.";
+      m.className = "mt-2 text-xs font-bold rounded-xl px-3 py-1.5 bg-slate-100 text-slate-700";
+      m.classList.remove("hidden");
+    });
+
+    // Avatar previews & picker
+    document.getElementById("avPreviewBoy1").innerHTML = chibiSVG("boy1", false);
+    document.getElementById("avPreviewBoy2").innerHTML = chibiSVG("boy2", false);
+    document.getElementById("avPreviewGirl1").innerHTML = chibiSVG("girl1", false);
+    document.getElementById("avPreviewGirl2").innerHTML = chibiSVG("girl2", false);
+    document.querySelectorAll(".avatar-opt").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedAvatar = btn.dataset.avatar;
+        document.querySelectorAll(".avatar-opt").forEach(b => {
+          b.className = "avatar-opt p-1.5 rounded-2xl border-2 flex flex-col items-center " + (b === btn ? "border-emerald-500 bg-emerald-50" : "border-slate-200 bg-slate-50");
+        });
+      });
+    });
+
+    // Host controls
+    document.getElementById("btnHostStart").addEventListener("click", hostStartOrNextQuestion);
+    document.getElementById("btnHostReveal").addEventListener("click", hostRevealAnswer);
+    document.getElementById("btnHostNext").addEventListener("click", hostStartOrNextQuestion);
+    document.getElementById("btnHostRestart").addEventListener("click", hostResetRound);
+    document.getElementById("btnRoster").addEventListener("click", () => document.getElementById("rosterModal").classList.remove("hidden"));
+    document.getElementById("btnCloseRoster").addEventListener("click", () => document.getElementById("rosterModal").classList.add("hidden"));
+    document.getElementById("btnCopyJoinLink").addEventListener("click", () => {
+      const url = getJoinUrl();
+      if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+      const fb = document.getElementById("copyFeedback");
+      fb.classList.remove("hidden");
+      setTimeout(() => fb.classList.add("hidden"), 2000);
+    });
+
+    // Student / Solo buttons
+    btnBenar.addEventListener("click", () => sendPick("B"));
+    btnSalah.addEventListener("click", () => sendPick("S"));
+
+    // Pause / PID / Mute / Menu
+    btnPause.addEventListener("click", () => {
+      if (role === "host") hostTogglePause();
+      else if (role === "solo" && meta.status === "question") {
+        if (meta.paused) {
+          meta.paused = false;
+          meta.timerEndMs = Date.now() + meta.remainingOnPause * 1000;
+          btnPause.textContent = "⏸ Jeda";
+        } else {
+          meta.paused = true;
+          meta.remainingOnPause = Math.max(1, (meta.timerEndMs - Date.now()) / 1000);
+          btnPause.textContent = "▶ Lanjut";
+        }
+      }
+    });
+    document.getElementById("btnPidMode").addEventListener("click", () => document.body.classList.toggle("pid-mode"));
+    document.getElementById("btnMute").addEventListener("click", (e) => {
+      isMuted = !isMuted;
+      e.currentTarget.textContent = isMuted ? "🔇" : "🔊";
+    });
+    document.getElementById("btnMenu").addEventListener("click", () => {
+      refreshPkgDropdowns();
+      document.getElementById("menuModal").classList.remove("hidden");
+    });
+
+    document.getElementById("btnPlayAgain").addEventListener("click", () => {
+      document.getElementById("resultModal").classList.add("hidden");
+      if (role === "host") hostResetRound();
+      else if (role === "solo") startSoloSimulation();
+    });
+    document.getElementById("btnResMenu").addEventListener("click", () => {
+      document.getElementById("resultModal").classList.add("hidden");
+      document.getElementById("menuModal").classList.remove("hidden");
+    });
+
+    // Bank Modal events
+    const openBank = () => { refreshPkgDropdowns(); renderBankList(); document.getElementById("bankModal").classList.remove("hidden"); };
+    document.getElementById("btnBank").addEventListener("click", openBank);
+    document.getElementById("btnMenuBank").addEventListener("click", openBank);
+    document.getElementById("btnCloseBank").addEventListener("click", () => document.getElementById("bankModal").classList.add("hidden"));
+    document.getElementById("bankPkgSelect").addEventListener("change", renderBankList);
+    document.getElementById("btnAddPkg").addEventListener("click", () => {
+      const name = document.getElementById("newPkgName").value.trim();
+      if (!name) return showBankMsg("Tulis nama paket barunya dulu!", true);
+      if (packages[name]) return showBankMsg("Nama paket sudah ada.", true);
+      packages[name] = [];
+      savePackages(); refreshPkgDropdowns();
+      document.getElementById("bankPkgSelect").value = name;
+      document.getElementById("newPkgName").value = "";
+      renderBankList();
+      showBankMsg(`Paket "${name}" ditambahkan!`);
+    });
+    document.getElementById("btnAddQuestion").addEventListener("click", () => {
+      const pkg = document.getElementById("bankPkgSelect").value;
+      const text = document.getElementById("qInputText").value.trim();
+      const answer = document.getElementById("qInputAns").value === "true";
+      const explain = document.getElementById("qInputExplain").value.trim();
+      if (!text) return showBankMsg("Pernyataan soal tidak boleh kosong!", true);
+      packages[pkg].push({ text, answer, explain });
+      savePackages(); refreshPkgDropdowns(); renderBankList();
+      document.getElementById("qInputText").value = "";
+      document.getElementById("qInputExplain").value = "";
+      showBankMsg("Soal berhasil disimpan!");
+    });
+    document.getElementById("btnDeletePkg").addEventListener("click", () => {
+      const names = Object.keys(packages);
+      if (names.length <= 1) return showBankMsg("Minimal harus tersisa 1 paket soal.", true);
+      const pkg = document.getElementById("bankPkgSelect").value;
+      delete packages[pkg];
+      savePackages(); refreshPkgDropdowns(); renderBankList();
+      showBankMsg(`Paket "${pkg}" dihapus.`);
+    });
+    document.getElementById("btnExportJson").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(packages, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "paket_soal_ppkn.json";
+      a.click();
+    });
+    document.getElementById("importJsonFile").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          Object.keys(data).forEach(k => { if (Array.isArray(data[k])) packages[k] = data[k]; });
+          savePackages(); refreshPkgDropdowns(); renderBankList();
+          showBankMsg("Berhasil import paket soal JSON!");
+        } catch (err) {
+          showBankMsg("File JSON tidak valid.", true);
+        }
+      };
+      reader.readAsText(file);
+    });
+    document.getElementById("btnSyncSheets").addEventListener("click", syncFromSheetsCsv);
+
+    // =========================================================
+    // 14. INITIAL BOOT
+    // =========================================================
+    initFirebase(loadFirebaseConfig());
+    refreshPkgDropdowns();
+
+    // Auto-detect ?room=XXXX from QR link
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramRoom = urlParams.get("room");
+    if (paramRoom) {
+      document.getElementById("joinCodeInput").value = paramRoom.toUpperCase();
+      document.getElementById("joinModal").classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>
