@@ -224,6 +224,9 @@
         <button id="btnBank" type="button" class="px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-[11px] font-extrabold shadow-sm border border-amber-600 transition">
           📦 <span class="hidden sm:inline">Soal</span>
         </button>
+        <button id="btnBgm" type="button" title="Musik Latar" class="w-7 h-7 rounded-xl bg-white/95 hover:bg-white text-xs shadow-sm flex items-center justify-center border border-slate-200">
+          🎵
+        </button>
         <button id="btnMute" type="button" title="Suara" class="w-7 h-7 rounded-xl bg-white/95 hover:bg-white text-xs shadow-sm flex items-center justify-center border border-slate-200">
           🔊
         </button>
@@ -718,6 +721,55 @@
     function sfxWin() {
       [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.2, "triangle", 0.16), i * 110));
       if (window.confetti) confetti({ particleCount: 95, spread: 75, origin: { y: 0.55 } });
+    }
+
+    // Cheerful procedural arcade quiz BGM (zero external files, zero copyright)
+    let bgmEnabled = true;
+    let bgmTimer = null;
+    let bgmStep = 0;
+    const BGM_MELODY = [
+      523.25, 659.25, 783.99, 659.25, 698.46, 587.33, 523.25, 0,
+      493.88, 587.33, 783.99, 587.33, 659.25, 523.25, 440.00, 0,
+      523.25, 659.25, 880.00, 783.99, 698.46, 659.25, 587.33, 0,
+      659.25, 587.33, 523.25, 493.88, 523.25, 0,      392.00, 0
+    ];
+    const BGM_BASS = [
+      130.81, 0, 196.00, 0, 146.83, 0, 196.00, 0,
+      123.47, 0, 196.00, 0, 130.81, 0, 164.81, 0,
+      130.81, 0, 174.61, 0, 146.83, 0, 196.00, 0,
+      164.81, 0, 146.83, 0, 130.81, 0, 196.00, 0
+    ];
+    function playBgmNote(freq, dur, type, vol) {
+      if (!freq || !audioCtx || isMuted || !bgmEnabled) return;
+      try {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+    function scheduleBgmTick() {
+      if (bgmTimer) clearTimeout(bgmTimer);
+      if (!bgmEnabled || isMuted) return;
+      const inUrgent = (typeof meta !== "undefined" && meta.status === "question" && !meta.paused && ((meta.timerEndMs - Date.now()) / 1000) <= 4);
+      const tempoMs = inUrgent ? 190 : 270;
+      const i = bgmStep % BGM_MELODY.length;
+      playBgmNote(BGM_MELODY[i], tempoMs / 1000 * 0.9, "triangle", 0.042);
+      playBgmNote(BGM_BASS[i], tempoMs / 1000 * 1.1, "sine", 0.055);
+      bgmStep++;
+      bgmTimer = setTimeout(scheduleBgmTick, tempoMs);
+    }
+    function startBgm() {
+      if (!bgmEnabled || isMuted) return;
+      ensureAudio();
+      if (!bgmTimer) scheduleBgmTick();
+    }
+    function stopBgm() {
+      if (bgmTimer) { clearTimeout(bgmTimer); bgmTimer = null; }
     }
 
     // =========================================================
@@ -1708,10 +1760,19 @@
       }
     });
     document.getElementById("btnPidMode").addEventListener("click", () => document.body.classList.toggle("pid-mode"));
+    document.getElementById("btnBgm").addEventListener("click", (e) => {
+      bgmEnabled = !bgmEnabled;
+      e.currentTarget.textContent = bgmEnabled ? "🎵" : "🔕";
+      e.currentTarget.classList.toggle("opacity-50", !bgmEnabled);
+      if (bgmEnabled && !isMuted) startBgm(); else stopBgm();
+    });
     document.getElementById("btnMute").addEventListener("click", (e) => {
       isMuted = !isMuted;
       e.currentTarget.textContent = isMuted ? "🔇" : "🔊";
+      if (isMuted) stopBgm(); else if (bgmEnabled) startBgm();
     });
+    // Auto-start BGM on first user gesture (browser policy safe)
+    document.addEventListener("pointerdown", () => { if (bgmEnabled && !isMuted && !bgmTimer) startBgm(); }, { once: true });
     document.getElementById("btnMenu").addEventListener("click", () => {
       refreshPkgDropdowns();
       document.getElementById("menuModal").classList.remove("hidden");
